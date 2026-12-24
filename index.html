@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kruszec i Rdza</title>
+<style>
+  :root {
+    --bg: #161310;
+    --table: #221c16;
+    --table-border: #3d3124;
+    --text: #e6dcc8;
+    --muted: #a3957f;
+    --gold: #d4a44d;
+    --garnizon: #8b2e26;
+    --wyrzutki: #285175;
+    --bractwo: #2e5c3e;
+    --neutral: #544a3f;
+    --danger: #c94a3d;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Georgia, "Times New Roman", serif;
+    height: 100dvh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Górny pasek */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: #100d0a;
+    border-bottom: 1px solid var(--table-border);
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  .stats-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .gem {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 1px solid var(--gold);
+    display: inline-block;
+    background: transparent;
+  }
+  .gem.won { background: var(--gold); box-shadow: 0 0 6px rgba(212,164,77,0.7); }
+
+  .ore-badge {
+    color: #b8c4d1;
+    font-weight: bold;
+    background: #232830;
+    padding: 2px 7px;
+    border-radius: 10px;
+    border: 1px solid #4a5568;
+  }
+
+  .score-pill {
+    font-weight: bold;
+    font-size: 15px;
+    color: var(--gold);
+    min-width: 24px;
+    text-align: center;
+  }
+
+  .round-tag {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  /* Log akcji */
+  .log-bar {
+    background: #1c1611;
+    color: #cbbba0;
+    font-size: 12px;
+    text-align: center;
+    padding: 4px 10px;
+    border-bottom: 1px solid #2e241b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+
+  /* Stół */
+  .board {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: radial-gradient(circle at center, #2d241b 0%, #19140f 100%);
+    padding: 6px;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .row-wrap {
+    flex: 1;
+    background: rgba(16, 12, 9, 0.55);
+    border: 1px solid var(--table-border);
+    border-radius: 8px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .row-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+    font-family: system-ui, sans-serif;
+  }
+
+  .row-header .pass-badge {
+    background: #592620;
+    color: #f4d3ce;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-weight: bold;
+  }
+
+  .cards-row {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    align-items: center;
+    flex: 1;
+    padding-bottom: 2px;
+  }
+
+  /* Karty */
+  .card {
+    flex: 0 0 74px;
+    height: 102px;
+    border-radius: 7px;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    border: 2px solid #6b5842;
+    background: #2b231b;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.5);
+    transition: transform 0.12s ease, border-color 0.12s ease;
+    cursor: pointer;
+  }
+
+  .card.garnizon { border-color: var(--garnizon); background: linear-gradient(160deg, #3a1d1a 0%, #241a16 100%); }
+  .card.wyrzutki { border-color: var(--wyrzutki); background: linear-gradient(160deg, #1b2c3b 0%, #1d1b18 100%); }
+  .card.bractwo  { border-color: var(--bractwo);  background: linear-gradient(160deg, #1c3123 0%, #1d1c17 100%); }
+  .card.neutral  { border-color: var(--neutral);  background: linear-gradient(160deg, #332c24 0%, #1f1b16 100%); }
+
+  .card.selected {
+    transform: translateY(-8px);
+    border-color: var(--gold) !important;
+    box-shadow: 0 0 12px rgba(212,164,77,0.55);
+  }
+
+  .card.disabled {
+    opacity: 0.45;
+  }
+
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .card-power {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #14100c;
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    font-weight: bold;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: system-ui, sans-serif;
+  }
+  .card-power.buffed { color: #7ae582; border-color: #7ae582; }
+  .card-power.debuffed { color: #ff7b6b; border-color: #ff7b6b; }
+
+  .card-cost {
+    font-size: 10px;
+    background: #232830;
+    color: #b8c4d1;
+    border: 1px solid #4a5568;
+    border-radius: 8px;
+    padding: 1px 4px;
+    font-family: system-ui, sans-serif;
+  }
+
+  .card-name {
+    font-size: 10px;
+    font-weight: bold;
+    text-align: center;
+    line-height: 1.15;
+    color: #f0e6d2;
+  }
+
+  .card-ability-tag {
+    font-size: 9px;
+    text-align: center;
+    color: #b8aa93;
+    background: rgba(0,0,0,0.35);
+    border-radius: 3px;
+    padding: 2px 3px;
+    font-family: system-ui, sans-serif;
+  }
+
+  .armor-icon {
+    position: absolute;
+    bottom: 22px;
+    right: 3px;
+    font-size: 11px;
+  }
+
+  /* Podgląd wybranej karty i akcje */
+  .action-bar {
+    background: #14100c;
+    border-top: 1px solid var(--table-border);
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 46px;
+    flex-shrink: 0;
+  }
+
+  .card-info {
+    flex: 1;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.25;
+    font-family: system-ui, sans-serif;
+  }
+  .card-info strong { color: var(--text); }
+
+  .btn {
+    border: 1px solid var(--gold);
+    background: #332618;
+    color: var(--gold);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: bold;
+    font-family: system-ui, sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:active { background: #4a3723; }
+  .btn.pass { border-color: #7d453e; background: #2c1714; color: #e8b0a9; }
+  .btn.play { border-color: #5b8f64; background: #1d3522; color: #b7ebbf; }
+  .btn:disabled { opacity: 0.4; }
+
+  /* Ręka gracza */
+  .hand-wrap {
+    background: #100d0a;
+    border-top: 1px solid var(--table-border);
+    padding: 8px 6px 12px;
+    flex-shrink: 0;
+  }
+
+  .hand-row {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    min-height: 108px;
+    align-items: center;
+  }
+
+  /* Ekran końcowy / rundy */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 8, 6, 0.85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+  }
+  .overlay.show { display: flex; }
+
+  .modal {
+    background: #231c15;
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    padding: 22px 18px;
+    max-width: 320px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+  }
+  .modal h2 { margin: 0 0 8px; color: var(--gold); font-size: 22px; }
+  .modal p { margin: 0 0 16px; color: var(--text); font-size: 14px; line-height: 1.4; font-family: system-ui, sans-serif; }
+</style>
+</head>
+<body>
+
+  <!-- Pasek AI -->
+  <div class="top-bar">
+    <div class="stats-group">
+      <span style="color:#b8aa93;">AI</span>
+      <span id="ai-gems">
+        <span class="gem"></span>
+        <span class="gem"></span>
+      </span>
+      <span class="ore-badge" id="ai-ore">⛏ 2</span>
+    </div>
+    <div class="round-tag" id="round-label">Runda 1</div>
+    <div class="stats-group">
+      <span style="font-size:11px;color:var(--muted);" id="ai-hand-count">🂠 6</span>
+      <span class="score-pill" id="ai-score">0</span>
+    </div>
+  </div>
+
+  <div class="log-bar" id="log-bar">Stara Gospoda: Twoja kolej. Wybierz kartę lub spasuj.</div>
+
+  <!-- Stół -->
+  <div class="board">
+    <div class="row-wrap">
+      <div class="row-header">
+        <span>Stół przeciwnika</span>
+        <span id="ai-pass-tag"></span>
+      </div>
+      <div class="cards-row" id="ai-board"></div>
+    </div>
+
+    <div class="row-wrap">
+      <div class="row-header">
+        <span>Twój stół — <strong style="color:var(--gold);" id="player-score-inline">0</strong> pkt &nbsp;|&nbsp; <span id="player-ore-inline" style="color:#b8c4d1;">⛏ 2</span></span>
+        <span id="player-pass-tag"></span>
+      </div>
+      <div class="cards-row" id="player-board"></div>
+    </div>
+  </div>
+
+  <!-- Pasek akcji -->
+  <div class="action-bar">
+    <div class="card-info" id="card-info">Stuknij kartę w ręce, aby zobaczyć opis.</div>
+    <button class="btn play" id="play-btn" style="display:none;" onclick="playSelectedCard()">Zagraj</button>
+    <button class="btn pass" id="pass-btn" onclick="playerPass()">Pas</button>
+  </div>
+
+  <!-- Ręka gracza -->
+  <div class="hand-wrap">
+    <div class="hand-row" id="player-hand"></div>
+  </div>
+
+  <!-- Modal -->
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h2 id="modal-title">Koniec rundy</h2>
+      <p id="modal-text"></p>
+      <button class="btn" id="modal-btn" onclick="handleModalAction()">Dalej</button>
+    </div>
+  </div>
+
+<script>
+const CARD_DEFS = [
+  { id: 'wartownik',   name: 'Wartownik Muru',      faction: 'garnizon', power: 4, cost: 0, tag: 'Pancerz',     desc: 'Pancerz: ignoruje pierwsze osłabienie.', armor: true },
+  { id: 'poborca',     name: 'Poborca',             faction: 'garnizon', power: 3, cost: 1, tag: 'Haracz',      desc: 'Haracz: zabiera wrogowi 1 Kruszec.' },
+  { id: 'kat',         name: 'Kat z Twierdzy',      faction: 'garnizon', power: 7, cost: 2, tag: 'Brak',        desc: 'Czysta, brutalna siła.' },
+  { id: 'rebacz',      name: 'Rębacz z Dołu',       faction: 'wyrzutki', power: 3, cost: 0, tag: 'Szał +2',     desc: 'Szał: +2 Siły, jeśli przegrywasz rundę.' },
+  { id: 'zwiadowca',   name: 'Zwiadowca',           faction: 'wyrzutki', power: 4, cost: 1, tag: 'Zasadzka +2', desc: 'Zasadzka: +2 Siły, gdy wróg ma silniejszą kartę.' },
+  { id: 'czarny',      name: 'Czarny Rębacz',       faction: 'wyrzutki', power: 8, cost: 2, tag: 'Zdrada -1⛏',  desc: 'Zdrada: po zagraniu tracisz 1 Kruszec.' },
+  { id: 'zbieracz',    name: 'Zbieracz Mchu',       faction: 'bractwo',  power: 2, cost: 0, tag: 'Urobek +1⛏',  desc: 'Urobek: daje +1 Kruszec.' },
+  { id: 'mieszacz',    name: 'Mieszacz Dymu',       faction: 'bractwo',  power: 3, cost: 1, tag: 'Mięta -2',    desc: 'Mięta błotna: -2 Siły losowej karcie wroga.' },
+  { id: 'straznik',    name: 'Strażnik Bagien',     faction: 'bractwo',  power: 5, cost: 1, tag: 'Wsparcie +1', desc: 'Wsparcie: +1 Siły innej Twojej karcie.' },
+  { id: 'skazaniec',   name: 'Skazaniec z Kilofem', faction: 'neutral',  power: 1, cost: 0, tag: 'Urobek +2⛏',  desc: 'Urobek: daje +2 Kruszec.' },
+  { id: 'scierwo',     name: 'Ścierwojadnik',       faction: 'neutral',  power: 4, cost: 0, tag: 'Padlinożerca',desc: '+1 Siły, gdy na stole są min. 4 karty.' },
+  { id: 'zuk',         name: 'Pancerny Żuk',        faction: 'neutral',  power: 6, cost: 1, tag: 'Pancerz',     desc: 'Pancerz: ignoruje pierwsze osłabienie.', armor: true }
+];
+
+let uidCounter = 1;
+let state = {};
+let selectedUid = null;
+let modalMode = 'nextRound';
+
+function cloneDeck() {
+  const deck = CARD_DEFS.map(def => ({
+    ...def,
+    uid: uidCounter++,
+    currentPower: def.power,
+    hasArmor: !!def.armor
+  }));
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+function startNewGame() {
+  uidCounter = 1;
+  state = {
+    round: 1,
+    turn: 'player',
+    player: { deck: cloneDeck(), hand: [], board: [], ore: 2, wins: 0, passed: false },
+    ai:     { deck: cloneDeck(), hand: [], board: [], ore: 2, wins: 0, passed: false },
+    locked: false
+  };
+  drawCards(state.player, 6);
+  drawCards(state.ai, 6);
+  selectedUid = null;
+  setLog('Nowa partia. Masz 2 bryłki Kruszcu — zagraj kartę lub spasuj.');
+  render();
+}
+
+function drawCards(side, count) {
+  for (let i = 0; i < count; i++) {
+    if (side.deck.length > 0) side.hand.push(side.deck.pop());
+  }
+}
+
+function getScore(side) {
+  return side.board.reduce((sum, c) => sum + Math.max(0, c.currentPower), 0);
+}
+
+function setLog(msg) {
+  document.getElementById('log-bar').textContent = msg;
+}
+
+function selectCard(uid) {
+  if (state.turn !== 'player' || state.player.passed || state.locked) return;
+  const card = state.player.hand.find(c => c.uid === uid);
+  if (!card) return;
+
+  if (selectedUid === uid) {
+    if (card.cost <= state.player.ore) {
+      playSelectedCard();
+    } else {
+      setLog('Za mało Kruszcu na tę kartę!');
+    }
+    return;
+  }
+
+  selectedUid = uid;
+  render();
+}
+
+function playSelectedCard() {
+  if (state.turn !== 'player' || state.player.passed || state.locked) return;
+  const idx = state.player.hand.findIndex(c => c.uid === selectedUid);
+  if (idx === -1) return;
+  const card = state.player.hand[idx];
+  if (card.cost > state.player.ore) {
+    setLog(`Potrzebujesz ${card.cost} Kruszcu, masz ${state.player.ore}.`);
+    return;
+  }
+
+  state.player.hand.splice(idx, 1);
+  selectedUid = null;
+  executePlay('player', card);
+  advanceTurn('player');
+}
+
+function executePlay(who, card) {
+  const me = state[who];
+  const opp = state[who === 'player' ? 'ai' : 'player'];
+  const label = who === 'player' ? 'Gracz' : 'AI';
+
+  me.ore -= card.cost;
+  const myScoreBefore = getScore(me);
+  const oppScoreBefore = getScore(opp);
+  const totalBoardBefore = me.board.length + opp.board.length;
+
+  me.board.push(card);
+  let note = `${label} zagrywa ${card.name} (${card.power})`;
+
+  if (card.id === 'poborca') {
+    if (opp.ore > 0) {
+      opp.ore -= 1;
+      me.ore += 1;
+      note += ' — Haracz: +1 Kruszec!';
+    }
+  } else if (card.id === 'rebacz') {
+    if (myScoreBefore < oppScoreBefore) {
+      card.currentPower += 2;
+      note += ' — Szał (+2 Siły)!';
+    }
+  } else if (card.id === 'zwiadowca') {
+    const hasStronger = opp.board.some(c => c.currentPower > card.currentPower);
+    if (hasStronger) {
+      card.currentPower += 2;
+      note += ' — Zasadzka (+2 Siły)!';
+    }
+  } else if (card.id === 'czarny') {
+    if (me.ore > 0) {
+      me.ore -= 1;
+      note += ' — Zdrada (-1 Kruszec)!';
+    }
+  } else if (card.id === 'zbieracz') {
+    me.ore += 1;
+    note += ' — Urobek: +1 Kruszec.';
+  } else if (card.id === 'skazaniec') {
+    me.ore += 2;
+    note += ' — Urobek: +2 Kruszec.';
+  } else if (card.id === 'mieszacz') {
+    if (opp.board.length > 0) {
+      const target = opp.board[Math.floor(Math.random() * opp.board.length)];
+      if (target.hasArmor) {
+        target.hasArmor = false;
+        note += ` — Pancerz (${target.name}) zablokował Miętę!`;
+      } else {
+        target.currentPower = Math.max(0, target.currentPower - 2);
+        note += ` — Mięta błotna: ${target.name} -2 Siły!`;
+      }
+    }
+  } else if (card.id === 'straznik') {
+    const others = me.board.filter(c => c.uid !== card.uid);
+    if (others.length > 0) {
+      const target = others[Math.floor(Math.random() * others.length)];
+      target.currentPower += 1;
+      note += ` — Wsparcie: ${target.name} +1 Siły!`;
+    }
+  } else if (card.id === 'scierwo') {
+    if (totalBoardBefore >= 4) {
+      card.currentPower += 1;
+      note += ' — Padlinożerca (+1 Siły)!';
+    }
+  }
+
+  setLog(note);
+  render();
+}
+
+function playerPass() {
+  if (state.turn !== 'player' || state.player.passed || state.locked) return;
+  state.player.passed = true;
+  selectedUid = null;
+  setLog('Pasujesz w tej rundzie.');
+  render();
+  advanceTurn('player');
+}
+
+function advanceTurn(lastActor) {
+  if (state.player.passed && state.ai.passed) {
+    setTimeout(endRound, 600);
+    return;
+  }
+
+  const next = lastActor === 'player' ? 'ai' : 'player';
+  if (state[next].passed) {
+    state.turn = lastActor;
+    if (lastActor === 'ai') scheduleAI();
+    else render();
+  } else {
+    state.turn = next;
+    if (next === 'ai') scheduleAI();
+    else {
+      // Jeśli gracz nie ma kart w ręce, automatyczny pas
+      if (state.player.hand.length === 0) {
+        state.player.passed = true;
+        setLog('Brak kart — automatyczny pas.');
+        advanceTurn('player');
+      } else {
+        render();
+      }
+    }
+  }
+}
+
+function scheduleAI() {
+  state.locked = true;
+  render();
+  setTimeout(() => {
+    state.locked = false;
+    aiTurn();
+  }, 800);
+}
+
+function aiTurn() {
+  const ai = state.ai;
+  const pl = state.player;
+  const aiScore = getScore(ai);
+  const plScore = getScore(pl);
+  const playable = ai.hand.filter(c => c.cost <= ai.ore);
+
+  // Decyzja o pasie
+  const lead = aiScore - plScore;
+  if (
+    playable.length === 0 ||
+    (pl.passed && aiScore > plScore) ||
+    (!pl.passed && lead >= 9 && ai.board.length >= 2) ||
+    (ai.hand.length <= 2 && state.round === 1 && lead < -5 && pl.wins === 0 && ai.wins === 0)
+  ) {
+    ai.passed = true;
+    setLog('AI pasuje.');
+    render();
+    advanceTurn('ai');
+    return;
+  }
+
+  // Prosty wybór karty
+  playable.sort((a, b) => b.power - a.power);
+  let chosen = playable[0];
+  if (state.round === 1 && ai.board.length === 0) {
+    const economy = playable.find(c => c.id === 'skazaniec' || c.id === 'zbieracz');
+    if (economy) chosen = economy;
+  }
+
+  const idx = ai.hand.findIndex(c => c.uid === chosen.uid);
+  ai.hand.splice(idx, 1);
+  executePlay('ai', chosen);
+  advanceTurn('ai');
+}
+
+function endRound() {
+  const ps = getScore(state.player);
+  const as = getScore(state.ai);
+  let title = '';
+  let msg = '';
+
+  if (ps > as) {
+    state.player.wins++;
+    title = 'Wygrana runda!';
+    msg = `Zdobywasz rundę wynikiem ${ps} : ${as}.`;
+  } else if (as > ps) {
+    state.ai.wins++;
+    title = 'Przegrana runda';
+    msg = `AI wygrywa rundę wynikiem ${as} : ${ps}.`;
+  } else {
+    state.player.wins++;
+    state.ai.wins++;
+    title = 'Remis!';
+    msg = `Wynik ${ps} : ${as}. Obie strony zdobywają punkt.`;
+  }
+
+  if (state.player.wins >= 2 || state.ai.wins >= 2) {
+    modalMode = 'restart';
+    if (state.player.wins >= 2 && state.ai.wins < 2) {
+      title = 'Zwycięstwo w partii!';
+      msg += ' Pokonałeś rywala przy stole.';
+    } else if (state.ai.wins >= 2 && state.player.wins < 2) {
+      title = 'Porażka w partii';
+      msg += ' Rywal zgarnia bryłki rudy.';
+    } else {
+      title = 'Partia nierozstrzygnięta';
+      msg += ' Krwawy remis — nikt nie wychodzi z zyskiem.';
+    }
+    document.getElementById('modal-btn').textContent = 'Nowa partia';
+  } else {
+    modalMode = 'nextRound';
+    document.getElementById('modal-btn').textContent = 'Następna runda';
+  }
+
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-text').textContent = msg;
+  document.getElementById('overlay').classList.add('show');
+  render();
+}
+
+function handleModalAction() {
+  document.getElementById('overlay').classList.remove('show');
+  if (modalMode === 'restart') {
+    startNewGame();
+    return;
+  }
+
+  state.round++;
+  state.player.board = [];
+  state.ai.board = [];
+  state.player.passed = false;
+  state.ai.passed = false;
+  drawCards(state.player, 2);
+  drawCards(state.ai, 2);
+  state.turn = 'player';
+  selectedUid = null;
+  setLog(`Runda ${state.round}. Dobieracie po 2 karty.`);
+  render();
+}
+
+function createCardEl(card, isHand = false) {
+  const el = document.createElement('div');
+  el.className = `card ${card.faction}`;
+  if (isHand && card.uid === selectedUid) el.classList.add('selected');
+  if (isHand && card.cost > state.player.ore) el.classList.add('disabled');
+
+  let pClass = 'card-power';
+  if (card.currentPower > card.power) pClass += ' buffed';
+  if (card.currentPower < card.power) pClass += ' debuffed';
+
+  el.innerHTML = `
+    <div class="card-top">
+      <div class="${pClass}">${card.currentPower}
