@@ -582,7 +582,6 @@ function advanceTurn(lastActor) {
     state.turn = next;
     if (next === 'ai') scheduleAI();
     else {
-      // Jeśli gracz nie ma kart w ręce, automatyczny pas
       if (state.player.hand.length === 0) {
         state.player.passed = true;
         setLog('Brak kart — automatyczny pas.');
@@ -610,7 +609,6 @@ function aiTurn() {
   const plScore = getScore(pl);
   const playable = ai.hand.filter(c => c.cost <= ai.ore);
 
-  // Decyzja o pasie
   const lead = aiScore - plScore;
   if (
     playable.length === 0 ||
@@ -625,7 +623,6 @@ function aiTurn() {
     return;
   }
 
-  // Prosty wybór karty
   playable.sort((a, b) => b.power - a.power);
   let chosen = playable[0];
   if (state.round === 1 && ai.board.length === 0) {
@@ -716,4 +713,78 @@ function createCardEl(card, isHand = false) {
 
   el.innerHTML = `
     <div class="card-top">
-      <div class="${pClass}">${card.currentPower}
+      <div class="${pClass}">${card.currentPower}</div>
+      ${card.cost > 0 ? `<div class="card-cost">⛏${card.cost}</div>` : ''}
+    </div>
+    <div class="card-name">${card.name}</div>
+    <div class="card-ability-tag">${card.tag}</div>
+    ${card.hasArmor ? '<div class="armor-icon">🛡</div>' : ''}
+  `;
+
+  if (isHand) {
+    el.onclick = () => selectCard(card.uid);
+  }
+  return el;
+}
+
+function renderGems(containerId, wins) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = `
+    <span class="gem ${wins >= 1 ? 'won' : ''}"></span>
+    <span class="gem ${wins >= 2 ? 'won' : ''}"></span>
+  `;
+}
+
+function render() {
+  const ps = getScore(state.player);
+  const as = getScore(state.ai);
+
+  document.getElementById('ai-score').textContent = as;
+  document.getElementById('ai-ore').textContent = `⛏ ${state.ai.ore}`;
+  document.getElementById('ai-hand-count').textContent = `🂠 ${state.ai.hand.length}`;
+  document.getElementById('round-label').textContent = `Runda ${state.round}`;
+  document.getElementById('player-score-inline').textContent = ps;
+  document.getElementById('player-ore-inline').textContent = `⛏ ${state.player.ore}`;
+
+  renderGems('ai-gems', state.ai.wins);
+
+  document.getElementById('ai-pass-tag').innerHTML = state.ai.passed ? '<span class="pass-badge">PAS</span>' : '';
+  document.getElementById('player-pass-tag').innerHTML = state.player.passed ? '<span class="pass-badge">PAS</span>' : '';
+
+  const aiBoard = document.getElementById('ai-board');
+  aiBoard.innerHTML = '';
+  state.ai.board.forEach(c => aiBoard.appendChild(createCardEl(c, false)));
+
+  const plBoard = document.getElementById('player-board');
+  plBoard.innerHTML = '';
+  state.player.board.forEach(c => plBoard.appendChild(createCardEl(c, false)));
+
+  const plHand = document.getElementById('player-hand');
+  plHand.innerHTML = '';
+  state.player.hand.forEach(c => plHand.appendChild(createCardEl(c, true)));
+
+  const infoEl = document.getElementById('card-info');
+  const playBtn = document.getElementById('play-btn');
+  const passBtn = document.getElementById('pass-btn');
+
+  passBtn.disabled = state.turn !== 'player' || state.player.passed || state.locked;
+
+  if (selectedUid !== null) {
+    const card = state.player.hand.find(c => c.uid === selectedUid);
+    if (card) {
+      infoEl.innerHTML = `<strong>${card.name}</strong> (Siła ${card.power}, Koszt ${card.cost}⛏) — ${card.desc}`;
+      playBtn.style.display = 'inline-block';
+      playBtn.disabled = card.cost > state.player.ore || state.turn !== 'player' || state.locked;
+    }
+  } else {
+    infoEl.innerHTML = state.turn === 'player'
+      ? `Twoja kolej. Wygrane rundy: <strong>${state.player.wins}/2</strong>`
+      : 'Ruch przeciwnika...';
+    playBtn.style.display = 'none';
+  }
+}
+
+startNewGame();
+</script>
+</body>
+</html>
